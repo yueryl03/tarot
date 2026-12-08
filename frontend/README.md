@@ -2,9 +2,11 @@
 
 A small React app for the reading API in `../backend`.
 
-The page asks for a question and a spread, then lays out all 78 cards face down. Clicking one card calls `mode: "select"` for that slot and turns it face up in place. The face shows the card name. The browser never receives an unrevealed card. When the spread is full, it can ask the API for the mock interpretation.
+The page asks for a question and a spread, then lays out all 78 cards face down. Clicking one card calls `mode: "select"` for that slot and turns it face up in place. The face shows the public-domain Rider–Waite–Smith picture, with the card name underneath. A card turned during this visit plays a short flip. The browser never receives an unrevealed card. When the spread is full, it can ask the API for an interpretation.
 
-The reading id and bearer token are stored in `localStorage` so a refresh reloads the same deck. The API only returns the token once.
+**模型設定 / Model settings** is on the same page. The base URL, model id, and API key are saved in `localStorage` as `tarot.interpreter`. A complete form is sent with `POST /interpret` and is not stored by the API. An empty form uses the server interpreter. See the repository README for the OpenRouter example. Do not commit a real key.
+
+The reading id and bearer token are stored in `localStorage` so a refresh reloads the same deck. The API only returns the token once. Starting over clears the reading token and leaves the model settings in place.
 
 ## Run
 

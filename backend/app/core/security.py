@@ -50,3 +50,22 @@ def canonical_request_hash(payload: dict[str, Any]) -> str:
 
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def interpret_request_hash(
+    *,
+    base_url: str = "",
+    model: str = "",
+    api_key: str = "",
+) -> str:
+    """Hash an interpret request without keeping the raw API key."""
+
+    key_digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest() if api_key else ""
+    return canonical_request_hash(
+        {
+            "operation": "interpret",
+            "base_url": base_url,
+            "model": model,
+            "api_key_sha256": key_digest,
+        }
+    )

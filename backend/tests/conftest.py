@@ -28,7 +28,10 @@ if not re.fullmatch(r"[A-Za-z0-9_]+", DATABASE_NAME) or "test" not in DATABASE_N
     raise RuntimeError(f"Refusing to use non-test database '{DATABASE_NAME}'")
 
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-os.environ.setdefault("INTERPRETATION_PROVIDER", "mock")
+# Keep the suite on the mock interpreter even when a local .env points at a model.
+os.environ["INTERPRETATION_PROVIDER"] = "mock"
+os.environ["INTERPRETATION_BASE_URL"] = ""
+os.environ["INTERPRETATION_MODEL"] = ""
 os.environ["INTERPRETATION_API_KEY"] = ""
 
 TRUNCATE_SQL = """

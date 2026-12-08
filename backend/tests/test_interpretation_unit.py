@@ -13,7 +13,8 @@ from app.ai.prompt_builder import build_messages
 from app.core.config import Settings
 from app.domain.errors import TarotError
 from app.domain.interpretation import SYMBOLIC_DISCLAIMER
-from pydantic import SecretStr
+from app.schemas.interpretation import InterpreterSettings
+from pydantic import SecretStr, ValidationError
 
 
 def _request() -> InterpretationRequest:
@@ -194,3 +195,20 @@ async def test_openai_provider_reports_rate_limit_without_the_api_key() -> None:
     assert caught.value.code == "interpretation_failed"
     assert caught.value.details["status_code"] == 429
     assert "test-key" not in caught.value.message
+
+
+def test_interpreter_settings_accept_an_https_endpoint_and_reject_a_key_in_the_url() -> None:
+    settings = InterpreterSettings(
+        base_url="https://models.example/v1/",
+        model=" example-model ",
+        api_key=" secret-key ",
+    )
+    assert settings.base_url == "https://models.example/v1"
+    assert settings.model == "example-model"
+    assert settings.api_key == "secret-key"
+    with pytest.raises(ValidationError):
+        InterpreterSettings(
+            base_url="https://user:secret-key@models.example/v1",
+            model="example-model",
+            api_key="secret-key",
+        )

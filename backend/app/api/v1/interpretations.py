@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Response
 
 from app.api.deps import get_interpretation_service, require_bearer
 from app.api.errors import ERROR_RESPONSES
-from app.schemas.interpretation import InterpretationResponse
+from app.schemas.interpretation import InterpretationResponse, InterpreterSettings
 from app.services.interpretation_service import InterpretationService
 
 router = APIRouter(prefix="/readings", tags=["interpretations"])
@@ -31,11 +31,16 @@ async def interpret_reading(
         Depends(get_interpretation_service),
     ],
     idempotency_key: Annotated[str | None, Header()] = None,
+    interpreter: InterpreterSettings | None = None,
 ) -> InterpretationResponse:
-    """Interpret a completed reading. The deck is not modified."""
+    """Interpret a completed reading. The deck is not modified.
+
+    An optional body supplies the caller's model endpoint. The API key in that
+    body is not stored. Omitting the body uses the server interpreter.
+    """
 
     _no_store(response)
-    return await interpretations.interpret(reading_id, token, idempotency_key)
+    return await interpretations.interpret(reading_id, token, idempotency_key, interpreter)
 
 
 @router.get(

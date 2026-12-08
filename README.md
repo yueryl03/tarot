@@ -31,3 +31,19 @@ npm run dev
 ```
 
 Open http://localhost:3000. API docs are at http://localhost:8000/docs.
+
+## Model settings
+
+The page has a **模型設定 / Model settings** form. Fill in all three fields to send a completed spread to your own model. Leave them empty and the server uses its configured interpreter, which defaults to the labelled mock.
+
+| Field | What to enter |
+| --- | --- |
+| API 位址 / Base URL | An OpenAI-compatible Chat Completions base URL, such as `https://openrouter.ai/api/v1`. |
+| 模型 / Model | The model id from that provider. On OpenRouter a free route keeps the `:free` suffix, for example `nvidia/nemotron-3.5-super-vl:free`. |
+| API key | The bearer token for that account. |
+
+The browser saves these values in `localStorage` under `tarot.interpreter`. They stay on that browser after you start a new reading. When you ask for an interpretation, the page sends them with that request. The API uses the key to call the model and does not write the key into the database, the stored reading, or this repository. Do not commit a real key.
+
+Server-side `INTERPRETATION_*` variables in `backend/.env` remain the fallback for requests that do not include the form. That file is gitignored.
+
+Turned cards show the 1909 Rider–Waite–Smith pictures drawn by Pamela Colman Smith. Those scans are public domain and come from Wikimedia Commons (the Roses & Lilies set). The name stays under the picture. A newly turned card plays a short flip; cards already open when the page loads stay still. A reversed card turns the picture upside down and leaves the name readable.

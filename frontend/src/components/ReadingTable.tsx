@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { CardFace } from "./CardFace";
 import { Copy } from "./Copy";
 import {
   orientationName,
@@ -17,6 +18,7 @@ interface ReadingTableProps {
   reading: ReadingState;
   interpretation: Interpretation | null;
   busy: boolean;
+  interpreterReady: boolean;
   onDraw: (body: DrawRequest) => void;
   onInterpret: () => void;
   onReset: () => void;
@@ -28,6 +30,7 @@ export function ReadingTable({
   reading,
   interpretation,
   busy,
+  interpreterReady,
   onDraw,
   onInterpret,
   onReset,
@@ -36,6 +39,13 @@ export function ReadingTable({
     () => new Set(reading.revealed_slot_indices),
     [reading.revealed_slot_indices],
   );
+  const knownSlots = useRef(new Set(reading.revealed_slot_indices));
+  const [flippingSlots, setFlippingSlots] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    const fresh = reading.revealed_slot_indices.filter((slot) => !knownSlots.current.has(slot));
+    knownSlots.current = new Set(reading.revealed_slot_indices);
+    setFlippingSlots(new Set(fresh));
+  }, [reading.revealed_slot_indices]);
   const cardBySlot = useMemo(
     () => new Map(reading.draws.map((card) => [card.slot_index, card])),
     [reading.draws],
@@ -94,14 +104,18 @@ export function ReadingTable({
         </button>
       </div>
 
-      <SpreadSection reading={reading} nextIndex={nextPosition?.position_index ?? null} />
+      <SpreadSection
+        reading={reading}
+        nextIndex={nextPosition?.position_index ?? null}
+        flippingSlots={flippingSlots}
+      />
 
       {done ? null : (
         <div className="draw-bar">
           <p>
             <Copy
-              zh="七十八張牌都蓋著。點一張就抽那一張，翻開後先顯示牌名。"
-              en="All 78 cards stay face down. Click one to draw it. The face shows the card name."
+              zh="七十八張牌都蓋著。點一張就抽那一張，翻開時先看到牌圖，名字留在圖下面。"
+              en="All 78 cards stay face down. Click one to draw it. The picture turns over first, and the name sits under it."
             />
           </p>
         </div>
@@ -111,17 +125,13 @@ export function ReadingTable({
         {Array.from({ length: DECK_SIZE }, (_, slot) => {
           const card = cardBySlot.get(slot);
           if (card) {
-            const reversed = card.orientation === "reversed";
             return (
-              <div
+              <CardFace
                 key={slot}
-                className={reversed ? "card-tile is-face is-reversed" : "card-tile is-face"}
-              >
-                <p className="tile-name">{card.card_name}</p>
-                <p className="tile-orientation">
-                  {orientationName(card.orientation)} / {orientationNameEn(card.orientation)}
-                </p>
-              </div>
+                card={card}
+                compact
+                flip={flippingSlots.has(slot)}
+              />
             );
           }
           return (
@@ -163,6 +173,7 @@ export function ReadingTable({
         <InterpretationPanel
           interpretation={interpretation}
           busy={busy}
+          interpreterReady={interpreterReady}
           onInterpret={onInterpret}
         />
       ) : null}
@@ -173,9 +184,11 @@ export function ReadingTable({
 function SpreadSection({
   reading,
   nextIndex,
+  flippingSlots,
 }: {
   reading: ReadingState;
   nextIndex: number | null;
+  flippingSlots: Set<number>;
 }) {
   const byPosition = new Map(
     reading.draws.map((card) => [card.spread_position_index, card]),
@@ -183,32 +196,40 @@ function SpreadSection({
   if (reading.spread.slug === "celtic-cross") {
     return (
       <div className="celtic">
-        {reading.spread.positions.map((position) => (
-          <Slot
-            key={position.position_index}
-            name={position.name}
-            description={position.description}
-            card={byPosition.get(position.position_index)}
-            isNext={position.position_index === nextIndex}
-            area={CELTIC_AREA[position.position_index]}
-            crossing={position.position_index === 1}
-          />
-        ))}
+        {reading.spread.positions.map((position) => {
+          const card = byPosition.get(position.position_index);
+          return (
+            <Slot
+              key={position.position_index}
+              name={position.name}
+              description={position.description}
+              card={card}
+              isNext={position.position_index === nextIndex}
+              flip={Boolean(card && flippingSlots.has(card.slot_index))}
+              area={CELTIC_AREA[position.position_index]}
+              crossing={position.position_index === 1}
+            />
+          );
+        })}
       </div>
     );
   }
   return (
     <ol className={`spread-row count-${reading.spread.card_count}`}>
-      {reading.spread.positions.map((position) => (
-        <li key={position.position_index}>
-          <Slot
-            name={position.name}
-            description={position.description}
-            card={byPosition.get(position.position_index)}
-            isNext={position.position_index === nextIndex}
-          />
-        </li>
-      ))}
+      {reading.spread.positions.map((position) => {
+        const card = byPosition.get(position.position_index);
+        return (
+          <li key={position.position_index}>
+            <Slot
+              name={position.name}
+              description={position.description}
+              card={card}
+              isNext={position.position_index === nextIndex}
+              flip={Boolean(card && flippingSlots.has(card.slot_index))}
+            />
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -231,6 +252,7 @@ function Slot({
   description,
   card,
   isNext,
+  flip = false,
   area,
   crossing = false,
 }: {
@@ -238,6 +260,7 @@ function Slot({
   description: string;
   card: ReadingState["draws"][number] | undefined;
   isNext: boolean;
+  flip?: boolean;
   area?: string;
   crossing?: boolean;
 }) {
@@ -266,16 +289,7 @@ function Slot({
         ) : null}
       </header>
       <p className="position-note">{description}</p>
-      {card ? (
-        <div className={card.orientation === "reversed" ? "face is-reversed" : "face"}>
-          <p className="face-name">{card.card_name}</p>
-          <p className="face-meta">
-            <span>
-              {orientationName(card.orientation)} / {orientationNameEn(card.orientation)}
-            </span>
-          </p>
-        </div>
-      ) : (
+      {card ? <CardFace card={card} flip={flip} /> : (
         <p className="waiting">
           尚未翻開<span className="en">Face down</span>
         </p>
@@ -287,24 +301,35 @@ function Slot({
 function InterpretationPanel({
   interpretation,
   busy,
+  interpreterReady,
   onInterpret,
 }: {
   interpretation: Interpretation | null;
   busy: boolean;
+  interpreterReady: boolean;
   onInterpret: () => void;
 }) {
   if (!interpretation) {
     return (
       <div className="interpret-prompt">
         <p>
-          <Copy
-            zh="牌陣已完整。解讀只會閱讀已翻開的牌，不會改動牌序或正逆位。"
-            en="The spread is complete. An interpretation only reads the revealed cards. It cannot change their order or orientation."
-          />
+          {interpreterReady ? (
+            <Copy
+              zh="牌陣已完整。解讀會把已翻開的牌交給你填的模型，模型不能改牌序或正逆位。"
+              en="The spread is complete. Interpretation sends the revealed cards to the model you entered. That model cannot change their order or orientation."
+            />
+          ) : (
+            <Copy
+              zh="牌陣已完整。尚未填模型時，這是伺服器的示範解讀，不會改動牌序或正逆位。"
+              en="The spread is complete. Without model settings, this is the server's demonstration reading. It cannot change card order or orientation."
+            />
+          )}
         </p>
         <button className="primary" type="button" disabled={busy} onClick={onInterpret}>
           {busy ? (
             <Copy zh="正在產生…" en="Writing…" />
+          ) : interpreterReady ? (
+            <Copy zh="請模型解讀" en="Ask the model to interpret" />
           ) : (
             <Copy zh="產生示範解讀" en="Create the demonstration reading" />
           )}

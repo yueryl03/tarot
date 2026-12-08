@@ -1,3 +1,4 @@
+import type { InterpreterRequest } from "./interpreter";
 import type {
   DrawRequest,
   Interpretation,
@@ -113,10 +114,12 @@ export function interpretReading(
   readingId: string,
   token: string,
   idempotencyKey: string,
+  interpreter?: InterpreterRequest,
 ): Promise<Interpretation> {
   return request(`/api/v1/readings/${readingId}/interpret`, {
     method: "POST",
     headers: authHeaders(token, idempotencyKey),
+    ...(interpreter ? { body: JSON.stringify(interpreter) } : {}),
   });
 }
 

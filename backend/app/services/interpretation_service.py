@@ -11,14 +11,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.base import InterpretationProvider
-from app.core.security import canonical_request_hash, clean_idempotency_key
+from app.ai.openai_compatible import OpenAICompatibleProvider
+from app.core.security import clean_idempotency_key, interpret_request_hash
 from app.core.time import utc_now
 from app.domain.enums import ReadingStatus
 from app.domain.errors import TarotError
 from app.domain.interpretation import StructuredInterpretation
 from app.models.idempotency import IdempotencyKey
 from app.models.interpretation import Interpretation
-from app.schemas.interpretation import InterpretationResponse
+from app.schemas.interpretation import InterpretationResponse, InterpreterSettings
 from app.services.reading_service import ReadingService
 
 logger = logging.getLogger(__name__)
@@ -41,9 +42,12 @@ class InterpretationService:
         self,
         session: AsyncSession,
         provider: InterpretationProvider,
+        *,
+        timeout_seconds: float = 60.0,
     ) -> None:
         self.session = session
         self.provider = provider
+        self.timeout_seconds = timeout_seconds
         self.readings = ReadingService(session, _NoRandom())
 
     async def interpret(
@@ -51,9 +55,14 @@ class InterpretationService:
         reading_id: UUID,
         token: str,
         idempotency_key: str | None,
+        interpreter: InterpreterSettings | None = None,
     ) -> InterpretationResponse:
         key = clean_idempotency_key(idempotency_key)
-        request_hash = canonical_request_hash({"operation": _INTERPRET_OPERATION})
+        request_hash = interpret_request_hash(
+            base_url=interpreter.base_url if interpreter else "",
+            model=interpreter.model if interpreter else "",
+            api_key=interpreter.api_key if interpreter else "",
+        )
         await self.readings._require_reading(reading_id, token)
         try:
             reading = await self.readings._lock_reading(reading_id)
@@ -78,7 +87,7 @@ class InterpretationService:
                     code="reading_not_complete",
                 )
             request = await self.readings.build_interpretation_request(reading)
-            generated = await self.provider.generate_reading(request)
+            generated = await self._provider_for(interpreter).generate_reading(request)
             row = Interpretation(
                 id=uuid4(),
                 reading_id=reading.id,
@@ -114,6 +123,16 @@ class InterpretationService:
             },
         )
         return response
+
+    def _provider_for(self, interpreter: InterpreterSettings | None) -> InterpretationProvider:
+        if interpreter is None:
+            return self.provider
+        return OpenAICompatibleProvider(
+            base_url=interpreter.base_url,
+            api_key=interpreter.api_key,
+            model=interpreter.model,
+            timeout_seconds=self.timeout_seconds,
+        )
 
     async def get_latest(
         self,

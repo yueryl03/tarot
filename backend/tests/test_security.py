@@ -8,6 +8,7 @@ from app.core.security import (
     canonical_request_hash,
     generate_access_token,
     hash_access_token,
+    interpret_request_hash,
     verify_access_token,
 )
 
@@ -46,9 +47,32 @@ def test_log_formatter_drops_bearer_tokens_and_unknown_extras() -> None:
     )
     record.reading_id = "reading-1"
     record.access_token = "super-secret-token"
+    record.api_key = "secret-key-value"
     rendered = formatter.format(record)
     payload = json.loads(rendered)
     assert "super-secret-token" not in rendered
     assert payload["message"] == "[redacted]"
     assert payload["reading_id"] == "reading-1"
     assert "access_token" not in payload
+    assert "api_key" not in payload
+    assert "secret-key-value" not in rendered
+
+
+def test_interpret_request_hash_does_not_keep_the_api_key() -> None:
+    secret = "secret-key-value"
+    digest = interpret_request_hash(
+        base_url="https://models.example/v1",
+        model="example-model",
+        api_key=secret,
+    )
+    assert secret not in digest
+    assert digest == interpret_request_hash(
+        base_url="https://models.example/v1",
+        model="example-model",
+        api_key=secret,
+    )
+    assert digest != interpret_request_hash(
+        base_url="https://models.example/v1",
+        model="example-model",
+        api_key="another-key",
+    )

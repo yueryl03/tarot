@@ -11,8 +11,16 @@ import {
   listSpreads,
 } from "./api";
 import { Copy } from "./components/Copy";
+import { ModelSettings } from "./components/ModelSettings";
 import { ReadingTable } from "./components/ReadingTable";
 import { SetupScreen } from "./components/SetupScreen";
+import {
+  interpreterReady,
+  interpreterRequest,
+  loadInterpreter,
+  saveInterpreter,
+  type InterpreterSettings,
+} from "./interpreter";
 import { clearSession, loadSession, saveSession } from "./session";
 import type { DrawRequest, Interpretation, ReadingState, Spread } from "./types";
 
@@ -21,6 +29,7 @@ export function App() {
   const [reading, setReading] = useState<ReadingState | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [interpretation, setInterpretation] = useState<Interpretation | null>(null);
+  const [modelSettings, setModelSettings] = useState<InterpreterSettings>(loadInterpreter);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -142,8 +151,20 @@ export function App() {
     }
   }
 
+  function updateModelSettings(next: InterpreterSettings) {
+    setModelSettings(next);
+    saveInterpreter(next);
+  }
+
   async function interpret() {
     if (!reading || !token || lock.current) {
+      return;
+    }
+    let interpreter;
+    try {
+      interpreter = interpreterRequest(modelSettings);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : errorMessage(caught));
       return;
     }
     lock.current = true;
@@ -154,6 +175,7 @@ export function App() {
         reading.reading_id,
         token,
         crypto.randomUUID(),
+        interpreter ?? undefined,
       );
       setInterpretation(result);
     } catch (caught) {
@@ -197,6 +219,10 @@ export function App() {
         </div>
       </header>
 
+      {!loading ? (
+        <ModelSettings value={modelSettings} onChange={updateModelSettings} />
+      ) : null}
+
       {error ? <p className="error banner-error">{error}</p> : null}
 
       {loading ? (
@@ -224,6 +250,7 @@ export function App() {
           reading={reading}
           interpretation={interpretation}
           busy={busy}
+          interpreterReady={interpreterReady(modelSettings)}
           onDraw={(body) => void draw(body)}
           onInterpret={() => void interpret()}
           onReset={reset}

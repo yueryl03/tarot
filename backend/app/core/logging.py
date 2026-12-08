@@ -16,7 +16,12 @@ class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         message = record.getMessage()
         lowered = message.lower()
-        if "bearer " in lowered or "access_token" in lowered or "authorization:" in lowered:
+        if (
+            "bearer " in lowered
+            or "access_token" in lowered
+            or "authorization:" in lowered
+            or "api_key" in lowered
+        ):
             message = "[redacted]"
         payload: dict[str, object] = {
             "timestamp": datetime.now(timezone.utc).isoformat(),

@@ -118,6 +118,14 @@ Built-in spreads: `single-card`, `past-present-future`, `five-card`, `celtic-cro
 
 The default interpreter is `MockInterpretationProvider`. Its text is marked `DEMONSTRATION ONLY` and is a deterministic rendering of the stored cards and seed meanings. It is not a language-model reading. Set `INTERPRETATION_PROVIDER=openai_compatible` plus `INTERPRETATION_BASE_URL` and `INTERPRETATION_MODEL` to call a Chat Completions endpoint such as vLLM. That adapter is not used for shuffling. The prompt tells the model that the cards are already chosen and that the reading is symbolic, not a verified prediction or a fact about another person.
 
+`POST /api/v1/readings/{id}/interpret` also accepts an optional JSON body:
+
+```json
+{"base_url": "https://openrouter.ai/api/v1", "model": "provider/model", "api_key": "..."}
+```
+
+When that body is present, this request uses those values instead of the server environment. The API key is not written to the interpretation row or the idempotency response. The idempotency hash stores only a SHA-256 digest of the key. Omit the body to keep the server interpreter. The reading page sends this body from its model settings form.
+
 ## Local setup
 
 From `backend/`:

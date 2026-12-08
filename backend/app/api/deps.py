@@ -59,5 +59,10 @@ async def get_reading_service(
 async def get_interpretation_service(
     session: Annotated[AsyncSession, Depends(get_db)],
     provider: Annotated[InterpretationProvider, Depends(get_interpretation_provider)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> InterpretationService:
-    return InterpretationService(session, provider)
+    return InterpretationService(
+        session,
+        provider,
+        timeout_seconds=settings.interpretation_timeout_seconds,
+    )
