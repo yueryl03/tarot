@@ -106,7 +106,7 @@ export function SetupScreen({ spreads, busy, onStart }: SetupScreenProps) {
         {busy ? (
           <Copy zh="正在洗牌…" en="Shuffling…" />
         ) : (
-          <Copy zh="洗牌並開始" en="Shuffle and begin" />
+          <Copy zh="寫好了，去洗牌" en="Continue to the shuffle" />
         )}
       </button>
     </form>

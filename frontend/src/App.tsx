@@ -14,6 +14,7 @@ import { Copy } from "./components/Copy";
 import { ModelSettings } from "./components/ModelSettings";
 import { ReadingTable } from "./components/ReadingTable";
 import { SetupScreen } from "./components/SetupScreen";
+import { ShuffleTable } from "./components/ShuffleTable";
 import {
   interpreterReady,
   interpreterRequest,
@@ -24,6 +25,12 @@ import {
 import { clearSession, loadSession, saveSession } from "./session";
 import type { DrawRequest, Interpretation, ReadingState, Spread } from "./types";
 
+interface PendingReading {
+  question: string;
+  spreadSlug: string;
+  reversalsEnabled: boolean;
+}
+
 export function App() {
   const [spreads, setSpreads] = useState<Spread[] | null>(null);
   const [reading, setReading] = useState<ReadingState | null>(null);
@@ -33,6 +40,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<PendingReading | null>(null);
   const lock = useRef(false);
 
   useEffect(() => {
@@ -100,11 +108,12 @@ export function App() {
     }
   }
 
-  async function start(input: {
-    question: string;
-    spreadSlug: string;
-    reversalsEnabled: boolean;
-  }) {
+  function beginShuffle(input: PendingReading) {
+    setError(null);
+    setPending(input);
+  }
+
+  async function start(input: PendingReading) {
     if (lock.current) {
       return;
     }
@@ -123,6 +132,7 @@ export function App() {
       });
       setToken(created.access_token);
       setInterpretation(null);
+      setPending(null);
       setReading(created);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -200,6 +210,7 @@ export function App() {
     setReading(null);
     setToken(null);
     setInterpretation(null);
+    setPending(null);
     setError(null);
   }
 
@@ -212,8 +223,8 @@ export function App() {
           <p className="en title-en">One deck, shuffled once</p>
           <p>
             <Copy
-              zh="七十八張牌在開始時排好，正逆位也在那時決定。點選牌背只是翻開已經放好的那一張。"
-              en="All 78 cards are ordered when the reading starts, and each orientation is fixed then. Choosing a card back only reveals the card already waiting there."
+              zh="先洗牌，再攤開。牌序和正逆位在攤開時決定一次。點選牌背只是翻開已經放好的那一張。"
+              en="Shuffle the deck, then lay it out. Order and orientation are fixed once, at that moment. Choosing a card back only reveals the card already waiting there."
             />
           </p>
         </div>
@@ -231,8 +242,18 @@ export function App() {
         </p>
       ) : null}
 
-      {!loading && !reading && spreads ? (
-        <SetupScreen spreads={spreads} busy={busy} onStart={(input) => void start(input)} />
+      {!loading && !reading && !pending && spreads ? (
+        <SetupScreen spreads={spreads} busy={busy} onStart={beginShuffle} />
+      ) : null}
+
+      {!loading && !reading && pending ? (
+        <ShuffleTable
+          question={pending.question}
+          reversalsEnabled={pending.reversalsEnabled}
+          busy={busy}
+          onBack={() => setPending(null)}
+          onLayOut={() => void start(pending)}
+        />
       ) : null}
 
       {!loading && !reading && !spreads ? (
