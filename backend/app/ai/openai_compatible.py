@@ -73,13 +73,20 @@ class OpenAICompatibleProvider:
                 )
             else:
                 message = (
-                    "解讀服務沒有回傳可用的結果。"
-                    " The interpretation provider request failed."
+                    f"解讀服務回了 HTTP {status}，沒有可用的結果。"
+                    f" The interpretation provider returned HTTP {status}."
                 )
             raise TarotError(
                 message,
                 code="interpretation_failed",
                 details={"status_code": status},
+            ) from exc
+        except httpx.TransportError as exc:
+            raise TarotError(
+                "解讀服務連不上，或等待逾時。請檢查 API 位址是不是完整的網址。"
+                " The interpretation service could not be reached, or the request timed out."
+                " Check that the base URL is complete.",
+                code="interpretation_failed",
             ) from exc
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
             raise TarotError(
@@ -93,7 +100,7 @@ class OpenAICompatibleProvider:
         )
 
     async def _post(self, payload: dict, headers: dict[str, str]) -> httpx.Response:
-        url = f"{self.base_url}/chat/completions"
+        url = _chat_completions_url(self.base_url)
         if self._client is not None:
             return await self._client.post(url, json=payload, headers=headers)
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
@@ -121,6 +128,16 @@ def _from_model_json(content: str, *, provider: str, model_name: str) -> Generat
         interpretation_text=render_interpretation_text(structured),
         structured_result=structured,
     )
+
+
+def _chat_completions_url(base_url: str) -> str:
+    """Accept either the API root or a URL that already ends at chat completions."""
+
+    base = base_url.rstrip("/")
+    suffix = "/chat/completions"
+    if base.endswith(suffix):
+        return base
+    return f"{base}{suffix}"
 
 
 def _strip_fence(content: str) -> str:

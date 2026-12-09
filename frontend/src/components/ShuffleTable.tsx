@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { CardBack } from "./CardBack";
 import { Copy } from "./Copy";
 
 interface ShuffleTableProps {
@@ -143,7 +144,7 @@ export function ShuffleTable({
                 zIndex: layer,
               }}
             >
-              <span className="back-pattern" />
+              <CardBack />
             </span>
           ))}
           <span
@@ -154,7 +155,7 @@ export function ShuffleTable({
           >
             {PACKET.map((layer) => (
               <span key={layer} style={{ transform: `translate(${layer * 3}px, ${layer * -3}px)` }}>
-                <span className="back-pattern" />
+                <CardBack />
               </span>
             ))}
           </span>

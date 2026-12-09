@@ -177,6 +177,79 @@ async def test_openai_provider_without_configuration_does_not_call_the_network()
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "base_url",
+    ["http://models.example/v1", "http://models.example/v1/chat/completions"],
+)
+async def test_openai_provider_posts_chat_completions_once(base_url: str) -> None:
+    seen: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "card_interpretations": [
+                                        {
+                                            "position_index": 0,
+                                            "position_name": "Past",
+                                            "card_name": "The Fool",
+                                            "orientation": "upright",
+                                            "interpretation": "A beginning.",
+                                        }
+                                    ],
+                                    "relationships": "One card.",
+                                    "overall": "A reflective note.",
+                                    "guidance": "Sit with the symbol.",
+                                    "disclaimer": "Model disclaimer.",
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OpenAICompatibleProvider(
+        base_url=base_url,
+        api_key="test-key",
+        model="example-model",
+        timeout_seconds=5,
+        client=client,
+    )
+    await provider.generate_reading(_request())
+    await client.aclose()
+    assert seen["url"] == "http://models.example/v1/chat/completions"
+
+
+@pytest.mark.asyncio
+async def test_openai_provider_says_when_the_address_cannot_be_reached() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("nodename nor servname provided, or not known")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OpenAICompatibleProvider(
+        base_url="https://openrouter.example/v1",
+        api_key="test-key",
+        model="example-model",
+        timeout_seconds=5,
+        client=client,
+    )
+    with pytest.raises(TarotError) as caught:
+        await provider.generate_reading(_request())
+    await client.aclose()
+    assert caught.value.code == "interpretation_failed"
+    assert "API 位址" in caught.value.message
+    assert "test-key" not in caught.value.message
+
+
+@pytest.mark.asyncio
 async def test_openai_provider_reports_rate_limit_without_the_api_key() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(429, json={"error": {"message": "rate limited"}})

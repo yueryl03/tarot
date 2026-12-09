@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { CardBack } from "./CardBack";
 import { CardFace } from "./CardFace";
 import { Copy } from "./Copy";
 import {
@@ -143,7 +144,7 @@ export function ReadingTable({
               aria-label={`第 ${slot + 1} 張牌背。 Card back ${slot + 1}.`}
               onClick={() => drawSlot(slot)}
             >
-              <span className="back-pattern" />
+              <CardBack />
             </button>
           );
         })}

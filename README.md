@@ -46,4 +46,4 @@ The browser saves these values in `localStorage` under `tarot.interpreter`. They
 
 Server-side `INTERPRETATION_*` variables in `backend/.env` remain the fallback for requests that do not include the form. That file is gitignored.
 
-Turned cards show the 1909 Rider–Waite–Smith pictures drawn by Pamela Colman Smith. Those scans are public domain and come from Wikimedia Commons (the Roses & Lilies set). The name stays under the picture. A newly turned card plays a short flip; cards already open when the page loads stay still. A reversed card turns the picture upside down and leaves the name readable.
+Turned cards show the 1909 Rider–Waite–Smith pictures drawn by Pamela Colman Smith. Face-down cards, including the shuffle pile, use the matching public-domain roses-and-lilies back. Those scans come from Wikimedia Commons. The name stays under the picture. A newly turned card plays a short flip; cards already open when the page loads stay still. A reversed card turns the picture upside down and leaves the name readable.

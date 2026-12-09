@@ -21,8 +21,8 @@ export function ModelSettings({ value, onChange }: ModelSettingsProps) {
         </h2>
         <p>
           <Copy
-            zh="三項都填了，解讀就會用你的模型。金鑰只留在這個瀏覽器，送到 API 時不會寫進資料庫。三項都留空，則使用伺服器預設的解讀。"
-            en="Fill in all three and the reading uses your model. The key stays in this browser and is not stored by the API. Leave them empty to use the server's interpreter."
+            zh="三項都填了，解讀就會用你的模型。API 位址填到 /v1 即可，不必再加 /chat/completions。金鑰只留在這個瀏覽器，送到 API 時不會寫進資料庫。三項都留空，則使用伺服器預設的解讀。"
+            en="Fill in all three and the reading uses your model. The base URL should end at /v1, without /chat/completions. The key stays in this browser and is not stored by the API. Leave them empty to use the server's interpreter."
           />
         </p>
       </div>
